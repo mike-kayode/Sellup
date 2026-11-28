@@ -72,9 +72,13 @@ export async function POST(request: NextRequest) {
       uploadResult = await uploadToCpanel(file.name, buffer, file.type, folder);
     } catch (cpanelErr) {
       console.error("cPanel upload failed:", cpanelErr);
+      const message = cpanelErr instanceof Error ? cpanelErr.message : "";
+      // Validation errors from uploadToCpanel are safe to show; filesystem
+      // errors (ENOENT, EACCES, ...) stay in the log.
+      const isValidation = /^(Unsupported file type|File too large|Empty file|File extension not allowed|File content does not match)/.test(message);
       return NextResponse.json(
-        { error: "Image storage unavailable. Please try again later." },
-        { status: 503 },
+        { error: isValidation ? message : "Image storage unavailable. Please try again later." },
+        { status: isValidation ? 400 : 503 },
       );
     }
 

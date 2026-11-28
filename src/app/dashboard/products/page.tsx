@@ -232,7 +232,7 @@ export default function ProductsPage() {
             imageUrls.push(upData.url);
           } catch (uploadErr) {
             console.error("Image upload error:", uploadErr);
-            const reason = uploadErr instanceof Error ? uploadErr.message : "";
+            const reason = uploadErr instanceof Error ? uploadErr.message.replace(/[.\s]+$/, "") : "";
             setError(
               `Failed to upload "${file.name}"${reason ? `: ${reason}` : ""}. Please try again.`
             );

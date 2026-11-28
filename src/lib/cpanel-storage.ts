@@ -21,7 +21,7 @@ import crypto from "crypto";
 
 const uploadDir =
   process.env.CPANEL_UPLOAD_DIRECTORY ||
-  path.join(process.cwd(), "public_html", "uploads");
+  path.join(/*turbopackIgnore: true*/ process.cwd(), "public_html", "uploads");
 const mediaBaseUrl =
   process.env.MEDIA_BASE_URL || process.env.NEXT_PUBLIC_APP_URL || "";
 const cpanelBaseUrl =
@@ -205,6 +205,8 @@ export async function uploadToCpanel(
     throw new Error("Invalid file path.");
   }
 
+  // Create the per-folder subdirectory (products/, logos/, banners/) too.
+  fs.mkdirSync(path.dirname(resolvedFullPath), { recursive: true });
   fs.writeFileSync(resolvedFullPath, buffer);
 
   return {
