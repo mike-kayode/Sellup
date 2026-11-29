@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { storefrontApiUrl } from "@/lib/storefront/api-url";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Send, Copy } from "lucide-react";
@@ -57,7 +58,7 @@ export default function CheckoutPage() {
     // Resolve the real store by slug
     async function loadStore() {
       try {
-        const res = await fetch(`/api/store/${slug}`);
+        const res = await fetch(storefrontApiUrl(`/api/store/${slug}`));
         if (res.ok) {
           const data = await res.json();
           setStore(data.store);
@@ -80,13 +81,15 @@ export default function CheckoutPage() {
       const payload = JSON.stringify({ orderId, eventName: "WHATSAPP_OPENED" });
       if (navigator.sendBeacon) {
         navigator.sendBeacon(
-          "/api/orders/events",
-          new Blob([payload], { type: "application/json" })
+          storefrontApiUrl("/api/orders/events"),
+          new Blob([payload], { type: "text/plain;charset=UTF-8" })
         );
       } else {
-        void fetch("/api/orders/events", {
+        void fetch(storefrontApiUrl("/api/orders/events"), {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          // text/plain keeps this a "simple" request (no CORS preflight),
+          // which keepalive requests to the apex need. The route parses JSON.
+          headers: { "Content-Type": "text/plain;charset=UTF-8" },
           body: payload,
           keepalive: true,
         });
@@ -114,7 +117,7 @@ export default function CheckoutPage() {
         return;
       }
 
-      const response = await fetch("/api/orders/create", {
+      const response = await fetch(storefrontApiUrl("/api/orders/create"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -160,13 +163,15 @@ export default function CheckoutPage() {
     const payload = JSON.stringify({ orderId, eventName: "WHATSAPP_OPENED" });
     if (navigator.sendBeacon) {
       navigator.sendBeacon(
-        "/api/orders/events",
-        new Blob([payload], { type: "application/json" })
+        storefrontApiUrl("/api/orders/events"),
+        new Blob([payload], { type: "text/plain;charset=UTF-8" })
       );
     } else {
-      void fetch("/api/orders/events", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+      void fetch(storefrontApiUrl("/api/orders/events"), {
+          method: "POST",
+        // text/plain keeps this a "simple" request (no CORS preflight),
+        // which keepalive requests to the apex need. The route parses JSON.
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
         body: payload,
         keepalive: true,
       });

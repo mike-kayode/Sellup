@@ -26,6 +26,11 @@ export const APP_ROUTE_SLUGS = [
   "auth",
   "superadmin",
   "preview",
+  // Password reset lives on the apex. Without these, /forgot-password was
+  // treated as a store slug and 301'd to forgot-password.sellup.ng.
+  "forgot-password",
+  "forget-password",
+  "reset-password",
 ] as const;
 
 /** First path segments that belong to the marketing site (try.sellup.ng). */

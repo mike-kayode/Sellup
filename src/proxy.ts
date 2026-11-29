@@ -51,6 +51,48 @@ function splitHost(host: string): { hostname: string; port: string } {
 
 type Mode = "apex" | "app" | "try" | "store" | "dev" | "other";
 
+/**
+ * Public storefront endpoints that store subdomains call on the apex
+ * (https://sellup.ng/api/...). POSTs sent to {slug}.sellup.ng/api/... arrive
+ * at the origin as GETs (the Cloudflare host-rewrite step drops the method),
+ * so the storefront calls the apex directly and needs CORS for that.
+ */
+const STOREFRONT_CORS_PREFIXES = ["/api/orders/create", "/api/orders/events", "/api/store/"];
+
+function storefrontCorsOrigin(request: NextRequest, path: string): string | null {
+  if (!STOREFRONT_CORS_PREFIXES.some((p) => path === p || path.startsWith(p))) return null;
+  const origin = request.headers.get("origin");
+  if (!origin) return null;
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return null;
+  }
+  const base = (process.env.NEXT_PUBLIC_BASE_DOMAIN || "sellup.ng").toLowerCase();
+  const host = url.hostname.toLowerCase();
+  const local = host === "localhost" || host.endsWith(".localhost");
+  if (!local && url.protocol !== "https:") return null;
+  if (host === base || host.endsWith("." + base) || local) return origin;
+  return null;
+}
+
+function apiResponse(request: NextRequest, path: string): NextResponse {
+  const origin = storefrontCorsOrigin(request, path);
+  if (!origin) return NextResponse.next();
+  const cors = {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+  if (request.method === "OPTIONS") return new NextResponse(null, { status: 204, headers: cors });
+  const res = NextResponse.next();
+  for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
+  return res;
+}
+
 export default async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const search = request.nextUrl.search;
@@ -58,7 +100,7 @@ export default async function proxy(request: NextRequest) {
   let storeSub: string | null = null;
 
   // API routes, internal files, and assets are host-agnostic.
-  if (path === "/api" || path.startsWith("/api/")) return NextResponse.next();
+  if (path === "/api" || path.startsWith("/api/")) return apiResponse(request, path);
   if (path === "/_next" || path.startsWith("/_next/")) return NextResponse.next();
   const lastSegment = path.split("/").filter(Boolean).pop() ?? "";
   if (lastSegment.includes(".")) return NextResponse.next(); // favicon.ico, robots.txt, images, ...
@@ -215,6 +257,15 @@ export default async function proxy(request: NextRequest) {
 
   // ---- Store subdomain: {slug}.<base> serves the business page tree ----
   if (mode === "store" && storeSub) {
+    // A platform word used as a subdomain (forgot-password.sellup.ng, from
+    // the old cached 301) goes back to the real page on the apex.
+    if (APP_SLUGS.has(storeSub)) {
+      return NextResponse.redirect(`${scheme}//${hostFor(null)}/${storeSub}${path === "/" ? "" : path}${search}`);
+    }
+    if (MARKETING_SLUGS.has(storeSub)) {
+      return NextResponse.redirect(`${scheme}//${hostFor("try")}/${storeSub}${path === "/" ? "" : path}${search}`);
+    }
+
     // Platform paths on a store host go to their canonical host.
     if (APP_SLUGS.has(firstSegment)) return redirectTo(null);
     if (MARKETING_SLUGS.has(firstSegment)) return redirectTo("try");
