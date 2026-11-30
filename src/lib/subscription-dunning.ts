@@ -91,9 +91,37 @@ export async function markExpiredSubscriptionsPastDue(actor: DunningActor) {
       processed.push({ subscriptionId: subscription.id, storeId: subscription.storeId });
     }
 
+    // Lapsed: every renewal attempt failed. End the subscription and move the
+    // store back to the free plan (features are gated on businesses.plan, so
+    // without this a lapsed store kept paid features forever).
+    const lapsed = await tx.update(subscriptions)
+      .set({ status: "cancelled", dunningNextAttemptAt: null, dunningLockedAt: null, updatedAt: now })
+      .where(and(
+        eq(subscriptions.status, "past_due"),
+        sql`${subscriptions.dunningAttempts} >= ${MAX_DUNNING_ATTEMPTS}`,
+        isNull(subscriptions.dunningNextAttemptAt),
+      ))
+      .returning({ id: subscriptions.id, storeId: subscriptions.storeId, plan: subscriptions.plan });
+    for (const sub of lapsed) {
+      await tx.update(businesses).set({ plan: "freemium", updatedAt: now }).where(eq(businesses.id, sub.storeId));
+      await tx.insert(auditLogs).values({
+        actorId: actor.id,
+        actorRole: actor.role,
+        action: "subscription.lapsed_downgraded",
+        resourceType: "subscription",
+        resourceId: sub.id,
+        storeId: sub.storeId,
+        previousValue: { plan: sub.plan, status: "past_due" },
+        newValue: { plan: "freemium", status: "cancelled" },
+        ipAddress: actor.ipAddress,
+        userAgent: actor.userAgent,
+      });
+    }
+
     return {
       processed: processed.length,
       subscriptions: processed,
+      downgraded: lapsed.length,
       batchLimit: DUNNING_BATCH_SIZE,
     };
   });

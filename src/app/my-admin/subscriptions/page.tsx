@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CreditCard } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { ActivatePlanPanel } from "./activate-plan-panel";
 
 interface Subscription {
   id: string;
@@ -163,6 +164,7 @@ export default function AdminSubscriptionsPage() {
       </header>
       {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">{error} <button type="button" className="ml-2 underline" onClick={() => setRetryKey((key) => key + 1)}>Retry</button></div>}
       {notice && <div role="status" className="rounded-lg border border-green-200 bg-green-50 p-4 text-green-800">{notice}</div>}
+      <ActivatePlanPanel plans={plans} onDone={() => setRetryKey((key) => key + 1)} />
       <div className="grid gap-3 sm:grid-cols-3">
         <input aria-label="Search merchant subscriptions" type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search merchant" className="rounded-lg border px-3 py-2" />
         <select aria-label="Filter subscription status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} className="rounded-lg border px-3 py-2">
