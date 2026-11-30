@@ -6,6 +6,7 @@
  * WhatsApp order, trust badges, related products — in the store's colours.
  */
 
+import { productPath, storePath } from "@/lib/urls";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, type CSSProperties } from "react";
@@ -70,7 +71,7 @@ export function ProductDetail({
     () => window.location.origin,
     () => ""
   );
-  const pageUrl = `${origin}/${store.storeSlug}/products/${product.id}`;
+  const pageUrl = `${origin}${productPath(store.storeSlug, product)}`;
   const waOrder = whatsappLink(
     config,
     store.whatsappNumber,
@@ -113,7 +114,7 @@ export function ProductDetail({
 
       {/* Mobile header */}
       <div className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-slate-100 bg-white px-3 lg:hidden">
-        <Link href={`/${store.storeSlug}`} className="flex items-center gap-1 text-[14px] font-semibold text-slate-700">
+        <Link href={storePath(store.storeSlug)} className="flex items-center gap-1 text-[14px] font-semibold text-slate-700">
           <ChevronLeft size={20} aria-hidden /> {storeName}
         </Link>
         <button type="button" onClick={() => setCartOpen(true)} aria-label="Open cart" className="grid h-10 w-10 place-items-center rounded-full" style={{ color: theme.brandDeep }}>
@@ -124,11 +125,11 @@ export function ProductDetail({
       <main className={`${CONTAINER} !px-4 pb-28 sm:!px-6 lg:pb-0`}>
         <nav aria-label="Breadcrumb" className="hidden pt-6 text-[13.5px] text-slate-500 lg:block">
           <ol className="flex items-center gap-1.5">
-            <li><Link href={`/${store.storeSlug}`} className="hover:text-slate-900">Home</Link></li>
+            <li><Link href={storePath(store.storeSlug)} className="hover:text-slate-900">Home</Link></li>
             {category && (
               <>
                 <li aria-hidden><ChevronRight size={14} /></li>
-                <li><Link href={`/${store.storeSlug}?category=${encodeURIComponent(category.id)}`} className="hover:text-slate-900">{category.name}</Link></li>
+                <li><Link href={`${storePath(store.storeSlug)}?category=${encodeURIComponent(category.id)}`} className="hover:text-slate-900">{category.name}</Link></li>
               </>
             )}
             <li aria-hidden><ChevronRight size={14} /></li>
@@ -272,7 +273,7 @@ export function ProductDetail({
               {!soldOut && (
                 <button
                   type="button"
-                  onClick={() => { if (put()) router.push(`/${store.storeSlug}/checkout`); }}
+                  onClick={() => { if (put()) router.push(storePath(store.storeSlug, "/checkout")); }}
                   className="inline-flex h-12 items-center justify-center gap-2 rounded-full border-2 text-[15px] font-bold transition hover:bg-slate-50"
                   style={{ borderColor: theme.brand, color: theme.brandDeep }}
                 >

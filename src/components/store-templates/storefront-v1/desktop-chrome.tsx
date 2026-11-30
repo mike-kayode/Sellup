@@ -7,6 +7,7 @@
  * merchant's theme tokens (never a hard-coded green).
  */
 
+import { storePath } from "@/lib/urls";
 import Link from "next/link";
 import { useEffect, type CSSProperties, type ReactNode } from "react";
 import {
@@ -118,7 +119,7 @@ export function StoreHeader({
 
       <div className="border-b border-slate-200/80">
         <div className={`${CONTAINER} flex h-[76px] items-center gap-8`}>
-          <Link href={`/${storeSlug}`} className="flex min-w-0 shrink-0 items-center gap-3">
+          <Link href={storePath(storeSlug)} className="flex min-w-0 shrink-0 items-center gap-3">
             <BrandAvatar config={config} theme={theme} size={44} />
             <span className="min-w-0">
               <span className="flex items-center gap-1.5">
@@ -137,7 +138,7 @@ export function StoreHeader({
 
           <form
             role="search"
-            action={`/${storeSlug}`}
+            action={storePath(storeSlug)}
             onSubmit={(e) => { if (onQuery) e.preventDefault(); }}
             className="relative flex-1"
           >
@@ -279,7 +280,7 @@ export function StoreFooter({
                   {onCategory ? (
                     <button type="button" onClick={() => onCategory(c.id)} className="hover:text-slate-900">{c.name}</button>
                   ) : (
-                    <Link href={`/${storeSlug}?category=${encodeURIComponent(c.id)}`} className="hover:text-slate-900">{c.name}</Link>
+                    <Link href={`${storePath(storeSlug)}?category=${encodeURIComponent(c.id)}`} className="hover:text-slate-900">{c.name}</Link>
                   )}
                 </li>
               ))}
@@ -443,7 +444,7 @@ export function CartDrawer({
                 </span>
               ) : (
                 <Link
-                  href={`/${storeSlug}/checkout`}
+                  href={storePath(storeSlug, "/checkout")}
                   className="mt-4 flex h-12 w-full items-center justify-center rounded-full text-[15px] font-bold transition hover:brightness-95"
                   style={{ backgroundColor: theme.brand, color: theme.onBrand }}
                 >

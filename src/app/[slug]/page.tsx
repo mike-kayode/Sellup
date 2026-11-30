@@ -1,4 +1,5 @@
 import { db } from "@/db";
+import { productPath, storePath } from "@/lib/urls";
 import { businesses, products, categories } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { notFound } from "next/navigation";
@@ -148,6 +149,7 @@ export default async function BusinessPage({ params, searchParams }: BusinessPag
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
       .map((p) => ({
         id: p.id,
+        slug: p.slug,
         name: p.name,
         price: String(p.price),
         comparePrice: p.comparePrice ? String(p.comparePrice) : null,
@@ -214,7 +216,7 @@ export default async function BusinessPage({ params, searchParams }: BusinessPag
           {sellsProducts && (
             <div className="flex items-center gap-4">
               <Link
-                href={`/${store.storeSlug}/checkout`}
+                href={storePath(store.storeSlug, "/checkout")}
                 className="relative p-2 hover:bg-gray-100 rounded-lg transition"
               >
                 <ShoppingCart size={24} />
@@ -351,7 +353,7 @@ export default async function BusinessPage({ params, searchParams }: BusinessPag
               {featuredProducts.map((product) => (
                 <Link
                   key={product.id}
-                  href={`/${store.storeSlug}/products/${product.id}`}
+                  href={productPath(store.storeSlug, product)}
                   className="group card overflow-hidden hover:shadow-lg transition"
                 >
                   {product.images &&
@@ -396,7 +398,7 @@ export default async function BusinessPage({ params, searchParams }: BusinessPag
                 {allProducts.map((product) => (
                   <Link
                     key={product.id}
-                    href={`/${store.storeSlug}/products/${product.id}`}
+                    href={productPath(store.storeSlug, product)}
                     className="group card overflow-hidden hover:shadow-lg transition"
                   >
                     {product.images &&

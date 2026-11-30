@@ -270,10 +270,13 @@ export default async function proxy(request: NextRequest) {
     if (APP_SLUGS.has(firstSegment)) return redirectTo(null);
     if (MARKETING_SLUGS.has(firstSegment)) return redirectTo("try");
 
-    // Internal links inside store pages already carry the slug
-    // (/{slug}/products/...) — pass them through untouched.
+    // Old-style links that repeat the slug on its own subdomain
+    // (house-of-ul-vicks.sellup.ng/house-of-ul-vicks/products/...) are
+    // permanently redirected to the clean path (/products/...). 308 keeps
+    // the method and body.
     if (path === `/${storeSub}` || path.startsWith(`/${storeSub}/`)) {
-      return NextResponse.next();
+      const clean = path.slice(storeSub.length + 1) || "/";
+      return NextResponse.redirect(`${scheme}//${hostname}${portSuffix}${clean}${search}`, 308);
     }
 
     // Map the clean subdomain path under the slug:

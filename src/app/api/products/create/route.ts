@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { categories, products, stores } from "@/db/schema";
 import { and, eq, count as countProducts } from "drizzle-orm";
 import { z } from "zod";
-import { slugify } from "@/lib/utils";
+import { uniqueProductSlug } from "@/lib/product-slug";
 import { requireAuthenticatedUser } from "@/lib/auth-middleware";
 import { canUseFeature, getProductLimit, normalizePlan } from "@/lib/entitlements";
 
@@ -104,7 +104,7 @@ export async function POST(request: NextRequest) {
         storeId: validatedData.storeId,
         categoryId: validatedData.categoryId,
         name: validatedData.name,
-        slug: slugify(validatedData.name),
+        slug: await uniqueProductSlug(validatedData.storeId, validatedData.name),
         description: validatedData.description,
         price: validatedData.price.toString(),
         comparePrice: validatedData.comparePrice?.toString(),

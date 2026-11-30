@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { productPath, storeHref } from "@/lib/urls";
 import { loadProductDetail, loadStorefrontFrame } from "@/lib/storefront/load";
 import { ProductDetail } from "./product-detail";
 
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${product.name} | ${storeName}`,
     description,
-    alternates: { canonical: `/${slug}/products/${product.id}` },
+    alternates: { canonical: storeHref(slug, `/products/${encodeURIComponent(product.slug || product.id)}`) },
     openGraph: {
       title: product.name,
       description,
@@ -39,6 +40,16 @@ export default async function ProductPage({ params }: Props) {
   if (!data) notFound();
 
   const { product } = data;
+  // Old UUID links (shared on WhatsApp etc.) move permanently to the clean slug URL.
+  let requested = productId;
+  try {
+    requested = decodeURIComponent(productId);
+  } catch {
+    /* keep raw */
+  }
+  if (product.slug && requested !== product.slug) {
+    permanentRedirect(productPath(frame.store.storeSlug, product));
+  }
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",

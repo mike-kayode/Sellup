@@ -46,6 +46,7 @@ export interface StorefrontStore {
 export interface StorefrontProduct {
   id: string;
   name: string;
+  slug?: string | null;
   price: string;
   comparePrice?: string | null;
   description?: string | null;

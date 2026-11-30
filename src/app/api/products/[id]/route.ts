@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { categories, products, stores } from "@/db/schema";
 import { requireAuthenticatedUser } from "@/lib/auth-middleware";
 import { canUseFeature, normalizePlan } from "@/lib/entitlements";
-import { slugify } from "@/lib/utils";
+import { uniqueProductSlug } from "@/lib/product-slug";
 
 const variantSchema = z.object({
   name: z.string().min(1).max(80),
@@ -93,33 +93,15 @@ export async function PATCH(
     const { price, comparePrice, ...otherChanges } = changes;
     const updateData: Partial<typeof products.$inferInsert> = {
       ...otherChanges,
-      ...(changes.name ? { slug: slugify(changes.name) } : {}),
+      // The public URL follows the name: /products/<slug>. Same-named
+      // products get -2, -3, ... instead of being rejected.
+      ...(changes.name ? { slug: await uniqueProductSlug(storeId, changes.name, id) } : {}),
       ...(price !== undefined ? { price: String(price) } : {}),
       ...(comparePrice !== undefined
         ? { comparePrice: comparePrice === null ? null : String(comparePrice) }
         : {}),
       updatedAt: new Date(),
     };
-
-    if (changes.name) {
-      const [slugConflict] = await db
-        .select({ id: products.id })
-        .from(products)
-        .where(
-          and(
-            eq(products.storeId, storeId),
-            eq(products.slug, slugify(changes.name)),
-            ne(products.id, id)
-          )
-        )
-        .limit(1);
-      if (slugConflict) {
-        return NextResponse.json(
-          { error: "A product with this name already exists in your store" },
-          { status: 409 }
-        );
-      }
-    }
 
     const [updated] = await db
       .update(products)

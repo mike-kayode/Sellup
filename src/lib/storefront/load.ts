@@ -85,16 +85,31 @@ function cleanVariants(v: unknown): { name: string; options: string[] }[] {
 
 /** One active product of a store (public fields only) + related products. */
 export const loadProductDetail = cache(async (storeId: string, productId: string) => {
-  if (!UUID_RE.test(productId)) return null;
+  // Accept the clean slug (/products/christian-dior) or the legacy UUID.
+  let key = productId;
+  try {
+    key = decodeURIComponent(productId);
+  } catch {
+    /* keep raw */
+  }
+  if (!key || key.length > 200) return null;
+  const byId = UUID_RE.test(key);
   const [p] = await db
     .select()
     .from(products)
-    .where(and(eq(products.storeId, storeId), eq(products.id, productId), eq(products.isActive, true)))
+    .where(
+      and(
+        eq(products.storeId, storeId),
+        byId ? eq(products.id, key) : eq(products.slug, key.toLowerCase()),
+        eq(products.isActive, true),
+      ),
+    )
     .limit(1);
   if (!p) return null;
 
   const product: PublicProductDetail = {
     id: p.id,
+    slug: p.slug,
     name: p.name,
     price: String(p.price),
     comparePrice: p.comparePrice ? String(p.comparePrice) : null,
@@ -110,6 +125,7 @@ export const loadProductDetail = cache(async (storeId: string, productId: string
   const others = await db
     .select({
       id: products.id,
+      slug: products.slug,
       name: products.name,
       price: products.price,
       comparePrice: products.comparePrice,

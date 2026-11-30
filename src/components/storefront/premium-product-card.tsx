@@ -8,6 +8,7 @@
  * modes via the shared `.card` / `.dark .card` CSS variables.
  */
 
+import { productPath } from "@/lib/urls";
 import Link from "next/link";
 import { useState } from "react";
 import { ShoppingCart, Star, Tag } from "lucide-react";
@@ -17,6 +18,7 @@ import { formatNaira } from "@/components/store-templates/storefront-v1/parts";
 interface PremiumProductCardProps {
   product: {
     id: string;
+    slug?: string | null;
     name: string;
     price: string;
     comparePrice?: string | null;
@@ -105,7 +107,7 @@ export function PremiumProductCard({
       </div>
       <div className="p-4">
         <Link
-          href={storeSlug ? `/${storeSlug}/products/${product.id}` : `/products/${product.id}`}
+          href={storeSlug ? productPath(storeSlug, product) : `/products/${product.slug || product.id}`}
           className="line-clamp-2 block mb-1 text-[14px] font-semibold text-gray-900 group-hover:text-[#25D366] transition-colors"
         >
           {product.name}

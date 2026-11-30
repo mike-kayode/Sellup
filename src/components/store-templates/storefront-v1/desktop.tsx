@@ -9,6 +9,7 @@
  * and a real footer. Phones keep the locked mobile template.
  */
 
+import { productPath } from "@/lib/urls";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowRight, Check, ChevronDown, MessageCircle, PackageOpen, ShoppingBag, SlidersHorizontal } from "lucide-react";
@@ -454,7 +455,7 @@ export function DesktopProductCard({
   const compare = product.comparePrice ? Number(product.comparePrice) : null;
   const onSale = compare !== null && Number.isFinite(compare) && compare > price;
   const soldOut = (product.stock ?? 0) <= 0;
-  const href = preview ? undefined : `/${storeSlug}/products/${product.id}`;
+  const href = preview ? undefined : productPath(storeSlug, product);
 
   const add = () => {
     if (soldOut) return;
