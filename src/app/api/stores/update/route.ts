@@ -18,9 +18,11 @@ const updateStoreSchema = z.object({
   whatsappNumber: z.string().min(10).max(20).optional(),
   email: z.string().email().optional(),
   phone: z.string().optional(),
-  address: z.string().optional(),
-  city: z.string().optional(),
-  state: z.string().optional(),
+  // Store location is required for every store. null/"" are accepted by the
+  // schema so the handler can return a clear message instead of a zod error.
+  address: z.string().max(300).nullable().optional(),
+  city: z.string().max(100).nullable().optional(),
+  state: z.string().max(100).nullable().optional(),
   primaryColor: z.string().regex(/^#[0-9A-F]{6}$/i).optional(),
   accentColor: z.string().regex(/^#[0-9A-F]{6}$/i).optional(),
   // Merchant-supplied storefront logo (paid plans only — enforced below).
@@ -59,7 +61,14 @@ export async function PUT(request: NextRequest) {
 
     // Verify the user owns the store
     const storeResult = await db
-      .select({ id: stores.id, userId: stores.userId, plan: stores.plan })
+      .select({
+        id: stores.id,
+        userId: stores.userId,
+        plan: stores.plan,
+        address: stores.address,
+        city: stores.city,
+        state: stores.state,
+      })
       .from(stores)
       .where(eq(stores.id, id))
       .limit(1);
@@ -73,6 +82,43 @@ export async function PUT(request: NextRequest) {
         { error: "You do not have access to this store" },
         { status: 403 }
       );
+    }
+
+    // Store location (address, city, state) is a required onboarding field.
+    // It can be edited but never cleared, and a store can't go live without it.
+    const LOCATION_LABELS = { address: "Store address", city: "City / area", state: "State" } as const;
+    for (const field of ["address", "city", "state"] as const) {
+      const value = updateData[field];
+      if (value === undefined) continue;
+      const trimmed = (value ?? "").trim();
+      if (trimmed.length < (field === "address" ? 5 : 2)) {
+        return NextResponse.json(
+          { error: `${LOCATION_LABELS[field]} is required. Customers need to know where your store is.` },
+          { status: 400 }
+        );
+      }
+      updateData[field] = trimmed;
+    }
+    if (updateData.isPublished === true) {
+      const finalLocation = {
+        address: updateData.address ?? storeResult[0].address,
+        city: updateData.city ?? storeResult[0].city,
+        state: updateData.state ?? storeResult[0].state,
+      };
+      const missing = (Object.keys(finalLocation) as Array<keyof typeof finalLocation>).filter(
+        (k) => !finalLocation[k]?.trim()
+      );
+      if (missing.length > 0) {
+        return NextResponse.json(
+          {
+            error: `Add your store location before publishing (missing: ${missing
+              .map((k) => LOCATION_LABELS[k].toLowerCase())
+              .join(", ")}). You can set it under My Stores → Edit.`,
+            code: "LOCATION_REQUIRED",
+          },
+          { status: 400 }
+        );
+      }
     }
 
     // Canonicalise and de-duplicate slug changes before writing.

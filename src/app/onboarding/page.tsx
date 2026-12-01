@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { normalizeBusinessSlug, validateStoreSlug } from "@/lib/slugs";
 import { storeHref, storeSubdomainsEnabled } from "@/lib/urls";
+import { NIGERIAN_STATES } from "@/lib/constants";
 import { ChevronRight, Store, Package, CheckCircle2, LayoutGrid } from "lucide-react";
 
 type Step = "offer" | "business" | "store" | "plan" | "product";
@@ -67,6 +68,9 @@ interface StoreForm {
   storeName: string;
   storeSlug: string;
   whatsappNumber: string;
+  address: string;
+  city: string;
+  state: string;
 }
 
 interface ProductForm {
@@ -98,6 +102,9 @@ export default function OnboardingPage() {
     storeName: "",
     storeSlug: "",
     whatsappNumber: "",
+    address: "",
+    city: "",
+    state: "",
   });
 
   const [product, setProduct] = useState<ProductForm>({
@@ -242,6 +249,15 @@ export default function OnboardingPage() {
         return;
       }
 
+      const address = store.address.trim();
+      const city = store.city.trim();
+      const state = store.state.trim();
+      if (address.length < 5 || city.length < 2 || !state) {
+        setError("Store location is required: add your street address, city/area and state.");
+        setLoading(false);
+        return;
+      }
+
       const res = await fetch("/api/stores/update", {
         method: "PUT",
         headers: {
@@ -253,6 +269,9 @@ export default function OnboardingPage() {
           storeName: store.storeName,
           storeSlug: normalizedSlug,
           whatsappNumber: store.whatsappNumber,
+          address,
+          city,
+          state,
           isPublished: false,
         }),
       });
@@ -684,6 +703,72 @@ export default function OnboardingPage() {
                 disabled={loading}
               />
             </div>
+            <fieldset className="space-y-4">
+              <legend className="text-sm font-medium text-gray-900">
+                Store Location *
+              </legend>
+              <p className="-mt-2 text-xs text-gray-500">
+                Shown on your store so customers know where you are and can plan delivery or pickup.
+              </p>
+              <div>
+                <label htmlFor="ob-address" className="block text-sm font-medium text-gray-900 mb-2">
+                  Street address *
+                </label>
+                <input
+                  id="ob-address"
+                  type="text"
+                  value={store.address}
+                  onChange={(e) => setStore({ ...store, address: e.target.value })}
+                  className="input"
+                  placeholder="e.g. 12 Allen Avenue"
+                  autoComplete="street-address"
+                  minLength={5}
+                  maxLength={300}
+                  required
+                  disabled={loading}
+                />
+              </div>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="ob-city" className="block text-sm font-medium text-gray-900 mb-2">
+                    City / area *
+                  </label>
+                  <input
+                    id="ob-city"
+                    type="text"
+                    value={store.city}
+                    onChange={(e) => setStore({ ...store, city: e.target.value })}
+                    className="input"
+                    placeholder="e.g. Ikeja"
+                    autoComplete="address-level2"
+                    minLength={2}
+                    maxLength={100}
+                    required
+                    disabled={loading}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="ob-state" className="block text-sm font-medium text-gray-900 mb-2">
+                    State *
+                  </label>
+                  <select
+                    id="ob-state"
+                    value={store.state}
+                    onChange={(e) => setStore({ ...store, state: e.target.value })}
+                    className="input"
+                    required
+                    disabled={loading}
+                  >
+                    <option value="">Select state</option>
+                    {NIGERIAN_STATES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </fieldset>
             <button
               type="submit"
               disabled={loading}

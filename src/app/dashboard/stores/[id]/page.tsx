@@ -128,9 +128,9 @@ export default function StoreDetailPage() {
           email: formData.email || null,
           phone: formData.phone || null,
           description: formData.description || null,
-          address: formData.address || null,
-          city: formData.city || null,
-          state: formData.state || null,
+          address: formData.address.trim(),
+          city: formData.city.trim(),
+          state: formData.state.trim(),
           aboutText: formData.aboutText || null,
           primaryColor: formData.primaryColor,
         }),
@@ -309,7 +309,7 @@ export default function StoreDetailPage() {
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-2">
-                    City
+                    City / area *
                   </label>
                   <input
                     type="text"
@@ -318,12 +318,13 @@ export default function StoreDetailPage() {
                       setFormData({ ...formData, city: e.target.value })
                     }
                     className="input"
+                    required
                     disabled={saving}
                   />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-900 mb-2">
-                    State
+                    State *
                   </label>
                   <input
                     type="text"
@@ -332,6 +333,7 @@ export default function StoreDetailPage() {
                       setFormData({ ...formData, state: e.target.value })
                     }
                     className="input"
+                    required
                     disabled={saving}
                   />
                 </div>
@@ -339,7 +341,7 @@ export default function StoreDetailPage() {
 
               <div>
                 <label className="block text-sm font-medium text-gray-900 mb-2">
-                  Address
+                  Address *
                 </label>
                 <input
                   type="text"
@@ -348,6 +350,7 @@ export default function StoreDetailPage() {
                     setFormData({ ...formData, address: e.target.value })
                   }
                   className="input"
+                    required
                   disabled={saving}
                 />
               </div>
