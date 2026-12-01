@@ -1,5 +1,9 @@
 "use client";
 
+import Link from "next/link";
+import { UpgradeCta } from "@/components/upgrade-cta";
+import { canUseFeature, getProductLimit, normalizePlan, type PlanId } from "@/lib/entitlements";
+import { upgradeHref } from "@/lib/upgrade";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Package, Plus, Pencil, Eye, Upload, Trash2 } from "lucide-react";
@@ -70,6 +74,7 @@ interface Store {
   id: string;
   storeName: string;
   storeSlug: string;
+  plan?: string | null;
 }
 
 export default function ProductsPage() {
@@ -98,6 +103,7 @@ export default function ProductsPage() {
   const [saving, setSaving] = useState(false);
   const [deletingProductId, setDeletingProductId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [limitHit, setLimitHit] = useState(false);
 
   useEffect(() => {
     async function execute() {
@@ -270,7 +276,13 @@ export default function ProductsPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to save product");
+        if (data.code === "PRODUCT_LIMIT") {
+          setShowForm(false);
+          setError("");
+          setLimitHit(true);
+        } else {
+          setError(data.error || "Failed to save product");
+        }
         setSaving(false);
         return;
       }
@@ -346,6 +358,12 @@ export default function ProductsPage() {
     }
   }
 
+  const storePlan = normalizePlan(stores.find((s) => s.id === selectedStoreId)?.plan);
+  const productLimit = getProductLimit(storePlan);
+  const atLimit = productLimit !== -1 && products.length >= productLimit;
+  const nextPlanForProducts: PlanId = storePlan === "freemium" ? "starter" : "business";
+  const canCategorize = canUseFeature("CATEGORIES", storePlan);
+
   if (loading) {
     return (
       <div className="space-y-4">
@@ -414,6 +432,27 @@ export default function ProductsPage() {
           <Plus size={20} /> Add Product
         </button>
       </div>
+      {(limitHit || atLimit) && !showForm && (
+        <UpgradeCta
+          variant="inline"
+          plan={nextPlanForProducts}
+          className="mb-6"
+          title={`You've used all ${productLimit} product slots on your plan`}
+          message={
+            nextPlanForProducts === "starter"
+              ? "Upgrade to Starter for up to 20 products, card payments and your own logo."
+              : "Upgrade to Business for unlimited products, inventory alerts and coupons."
+          }
+        />
+      )}
+      {!limitHit && !atLimit && productLimit !== -1 && products.length >= productLimit - 1 && products.length > 0 && (
+        <p className="mb-4 text-sm text-amber-700">
+          {products.length} of {productLimit} products used.{" "}
+          <Link href={upgradeHref(nextPlanForProducts)} className="font-semibold underline">
+            Upgrade for more
+          </Link>
+        </p>
+      )}
       {error && !showForm && (
         <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
@@ -533,6 +572,14 @@ export default function ProductsPage() {
               <label className="block text-sm font-medium text-gray-900 mb-2">
                 Category
               </label>
+              {!canCategorize ? (
+                <UpgradeCta
+                  variant="inline"
+                  feature="CATEGORIES"
+                  title="Group products into categories"
+                  message="Help customers find what they want faster."
+                />
+              ) : (
               <select
                 value={formData.categoryId}
                 onChange={(e) => setFormData({ ...formData, categoryId: e.target.value })}
@@ -546,7 +593,8 @@ export default function ProductsPage() {
                   </option>
                 ))}
               </select>
-              {categories.length === 0 && (
+              )}
+              {canCategorize && categories.length === 0 && (
                 <p className="mt-1 text-xs text-gray-500">
                   Create categories first from the Categories page.
                 </p>

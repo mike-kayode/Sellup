@@ -167,6 +167,20 @@ export default function SettingsPage() {
   }
 
   const currentPlan = stores.find((s) => s.id === selectedStoreId)?.plan || "freemium";
+  // Upgrade buttons elsewhere link here with ?upgrade=<plan>#plans.
+  const [requestedPlan, setRequestedPlan] = useState<string | null>(null);
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("upgrade");
+    if (wanted && /^[a-z]{3,20}$/.test(wanted)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the URL after mount
+      setRequestedPlan(wanted);
+    }
+  }, []);
+  useEffect(() => {
+    if (requestedPlan && plans.length > 0 && window.location.hash === "#plans") {
+      document.getElementById("plans")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [requestedPlan, plans.length]);
   // Paystack (online card payments) is a paid-plan perk.
   const paidSubscriber = isPaidPlan(normalizePlan(currentPlan));
 
@@ -348,7 +362,12 @@ export default function SettingsPage() {
               </div>
 
               {plans.length > 0 && (
-                <div>
+                <div id="plans" className="scroll-mt-24">
+                  {requestedPlan && requestedPlan !== currentPlan && (
+                    <p className="mb-3 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">
+                      Pick the highlighted plan below to unlock the feature you were looking at.
+                    </p>
+                  )}
                   <label className="mb-3 block max-w-sm text-sm font-medium text-gray-700">
                     Promotion code (optional)
                     <input
@@ -366,7 +385,10 @@ export default function SettingsPage() {
                   <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     {plans.map((plan) => {
                       const isCurrent = plan.id === currentPlan;
+                      const isRequested = !isCurrent && plan.id === requestedPlan;
                       const cardClass = `p-4 border-2 rounded-xl text-left w-full transition ${
+                        isRequested ? "ring-2 ring-[#25D366] ring-offset-2 " : ""
+                      }${
                         isCurrent
                           ? "border-green-500 bg-green-50"
                           : plan.priceOnRequest

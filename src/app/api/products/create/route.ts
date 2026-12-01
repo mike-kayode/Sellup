@@ -64,8 +64,10 @@ export async function POST(request: NextRequest) {
       if ((count || 0) >= productLimit) {
         return NextResponse.json(
           {
-            error: `Product limit reached for ${plan} plan. Upgrade to add more products.`,
+            error: `You've reached the ${productLimit}-product limit on your current plan. Upgrade to add more products.`,
+            code: "PRODUCT_LIMIT",
             limit: productLimit,
+            upgradeTo: plan === "freemium" ? "starter" : "business",
           },
           { status: 403 }
         );
