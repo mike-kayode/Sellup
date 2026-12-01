@@ -32,6 +32,7 @@ import {
   ClipboardList,
   Warehouse,
   MessageCircle,
+  Lock,
 } from "lucide-react";
 import {
   clearBrowserAdminImpersonation,
@@ -40,24 +41,18 @@ import {
   type BrowserAdminImpersonation,
 } from "@/lib/supabase/client";
 import {
-  isPaidPlan,
+  canUseFeature,
   isPlanAtLeast,
   normalizePlan,
   type PlanId,
 } from "@/lib/entitlements";
+import { GATED_MODULES, PLAN_NAMES, gatedModuleFor, minPlanFor } from "@/lib/upgrade";
+import { UpgradeCta } from "@/components/upgrade-cta";
 import { OrderNotificationPrompt } from "@/components/order-notification-prompt";
 import { MerchantAnnouncementBanner } from "@/components/merchant-announcement-banner";
 
-/** Dashboard modules restricted to paid subscribers (Starter and above). */
-const PAID_ONLY_PATHS = [
-  "/dashboard/seo",
-  "/dashboard/domain",
-  "/dashboard/staff",
-  "/dashboard/integrations",
-  "/dashboard/developers",
-  "/dashboard/webhooks",
-  "/dashboard/activity",
-];
+// Plan-locked modules live in src/lib/upgrade.ts (GATED_MODULES). They stay
+// visible in the menu with a lock so merchants can see what upgrading unlocks.
 
 interface User {
   id: string;
@@ -71,7 +66,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [paid, setPaid] = useState(false);
+  const [plan, setPlan] = useState<PlanId>("freemium");
   const [impersonation, setImpersonation] =
     useState<BrowserAdminImpersonation | null>(null);
   const [exitError, setExitError] = useState("");
@@ -130,7 +125,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               }
               if (isPlanAtLeast(p, "starter")) best = p;
             }
-            setPaid(isPaidPlan(best));
+            setPlan(best);
           }
         } catch {
           // Treat as freemium — modules re-appear once the plan loads.
@@ -233,52 +228,17 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     { label: "Activity", icon: ClipboardList, href: "/dashboard/activity" },
     { label: "Settings", icon: Settings, href: "/dashboard/settings" },
   ];
-  const menuItems = allMenuItems.filter(
-    (item) =>
-      paid || !PAID_ONLY_PATHS.includes(item.href)
-  );
+  const menuItems = allMenuItems;
+  const lockedPath = (href: string) => {
+    const mod = GATED_MODULES[href];
+    return mod ? !canUseFeature(mod.feature, plan) : false;
+  };
 
   const isActive = (href: string) => pathname === href;
 
-  // Freemium merchants can't open paid-only modules — show an upgrade panel.
-  const onPaidOnlyPage =
-    !paid &&
-    PAID_ONLY_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
-  if (onPaidOnlyPage) {
-    const moduleName =
-      allMenuItems.find((m) => pathname.startsWith(m.href))?.label ||
-      "This module";
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 px-6">
-        <div className="max-w-md w-full bg-white rounded-2xl shadow p-8 text-center">
-          <div className="w-12 h-12 rounded-xl bg-amber-100 flex items-center justify-center mx-auto mb-4 text-amber-600">
-            <CreditCard size={22} />
-          </div>
-          <h1 className="text-xl font-bold text-gray-900 mb-2">
-            {moduleName} is a paid feature
-          </h1>
-          <p className="text-gray-600 mb-6">
-            Upgrade to a paid plan to unlock {moduleName.toLowerCase()} and the
-            rest of the business toolkit.
-          </p>
-          <Link
-            href="/dashboard/settings"
-            className="btn-primary inline-block"
-            onClick={() => setSidebarOpen(false)}
-          >
-            Upgrade plan
-          </Link>
-          <Link
-            href="/dashboard"
-            className="block mt-3 text-sm text-gray-500 hover:text-gray-700"
-            onClick={() => setSidebarOpen(false)}
-          >
-            Back to dashboard
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  // A locked module renders an upgrade offer inside the normal dashboard shell.
+  const gated = gatedModuleFor(pathname);
+  const lockedModule = gated && !canUseFeature(gated.feature, plan) ? gated : null;
 
   return (
     <div className="scrollbar-hidden flex h-screen bg-gray-50 overflow-hidden">
@@ -330,6 +290,14 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                 >
                   <Icon size={20} />
                   <span className="text-sm font-medium">{item.label}</span>
+                  {lockedPath(item.href) && (
+                    <span
+                      className="ml-auto inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-300"
+                      title={`Available on the ${PLAN_NAMES[minPlanFor(GATED_MODULES[item.href].feature)]} plan`}
+                    >
+                      <Lock size={10} /> {PLAN_NAMES[minPlanFor(GATED_MODULES[item.href].feature)]}
+                    </span>
+                  )}
                 </Link>
               );
             })}
@@ -403,7 +371,24 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                <MerchantAnnouncementBanner />
              </div>
            )}
-           {children}
+           {plan === "freemium" && !lockedModule && pathname === "/dashboard" && (
+             <UpgradeCta
+               variant="inline"
+               plan="starter"
+               className="mb-6"
+               title="You're on the Free plan"
+               message="Get card payments, your own logo, categories and up to 20 products."
+             />
+           )}
+           {lockedModule ? (
+             <UpgradeCta
+               feature={lockedModule.feature}
+               title={`${lockedModule.title} is on the ${PLAN_NAMES[minPlanFor(lockedModule.feature)]} plan`}
+               message={lockedModule.pitch}
+             />
+           ) : (
+             children
+           )}
           </div>
         </div>
       </div>

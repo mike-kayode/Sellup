@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { categories, products, stores } from "@/db/schema";
 import { and, eq, count as countProducts } from "drizzle-orm";
 import { z } from "zod";
-import { slugify } from "@/lib/utils";
+import { uniqueProductSlug } from "@/lib/product-slug";
 import { requireAuthenticatedUser } from "@/lib/auth-middleware";
 import { canUseFeature, getProductLimit, normalizePlan } from "@/lib/entitlements";
 
@@ -21,6 +21,7 @@ const createProductSchema = z.object({
   comparePrice: z.string().or(z.number()).optional(),
   costPrice: z.string().or(z.number()).optional(),
   stock: z.number().optional(),
+  lowStockThreshold: z.number().int().min(0).max(100000).nullable().optional(),
   sku: z.string().optional(),
   images: z.array(z.string()).optional(),
   variants: z.array(variantSchema).max(20).optional(),
@@ -64,8 +65,10 @@ export async function POST(request: NextRequest) {
       if ((count || 0) >= productLimit) {
         return NextResponse.json(
           {
-            error: `Product limit reached for ${plan} plan. Upgrade to add more products.`,
+            error: `You've reached the ${productLimit}-product limit on your current plan. Upgrade to add more products.`,
+            code: "PRODUCT_LIMIT",
             limit: productLimit,
+            upgradeTo: plan === "freemium" ? "starter" : "business",
           },
           { status: 403 }
         );
@@ -104,12 +107,15 @@ export async function POST(request: NextRequest) {
         storeId: validatedData.storeId,
         categoryId: validatedData.categoryId,
         name: validatedData.name,
-        slug: slugify(validatedData.name),
+        slug: await uniqueProductSlug(validatedData.storeId, validatedData.name),
         description: validatedData.description,
         price: validatedData.price.toString(),
         comparePrice: validatedData.comparePrice?.toString(),
         costPrice: validatedData.costPrice?.toString(),
         stock: validatedData.stock || 0,
+        lowStockThreshold: validatedData.lowStockThreshold ?? null,
+        // A brand-new product doesn't trigger a "sold out" email.
+        stockAlertState: (validatedData.stock || 0) <= 0 ? "out" : "ok",
         sku: validatedData.sku,
         images: validatedData.images || [],
         variants: validatedData.variants || [],

@@ -6,6 +6,7 @@
  * server-rendered and switched with CSS, so there is no layout flash.
  */
 
+import { storePath } from "@/lib/urls";
 import { useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -96,7 +97,7 @@ export function StorefrontV1({
 
   const goToCheckout = () => {
     if (cart.items.length === 0) return;
-    router.push(`/${store.storeSlug}/checkout`);
+    router.push(storePath(store.storeSlug, "/checkout"));
   };
 
   // Resolve chips (catalog id, preset id or name) to category ids.
@@ -129,9 +130,6 @@ export function StorefrontV1({
 
   const gridProducts =
     showAll || chip !== "all" || query.trim() ? filtered : filtered.slice(0, 8);
-
-  const productHref = (id: string) =>
-    preview ? null : `/${store.storeSlug}/products/${id}`;
 
   const whatsappNumber = (config.contact.whatsapp || store.whatsappNumber || "")
     .replace(/[^0-9]/g, "")

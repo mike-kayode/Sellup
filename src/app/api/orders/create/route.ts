@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkStockAlerts } from "@/lib/stock-alerts";
 import { db } from "@/db";
 import { orders, customers, products, coupons, stores, users, analyticsEvents, webhooks } from "@/db/schema";
 import { eq, and, or, isNull, sql } from "drizzle-orm";
@@ -272,6 +273,9 @@ Please confirm my order.`;
     if (!createdOrder) {
       throw new Error("Order creation did not return an order");
     }
+
+    // Sold-out / low-stock emails to the merchant (runs after commit; never blocks the order).
+    void checkStockAlerts(orderItems.map((item) => item.productId));
 
     // Format WhatsApp message (sent TO the business owner)
     const orderDetails = orderItems

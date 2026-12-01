@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { auditLogs, plans, subscriptions, stores } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getClientInfo } from "@/lib/admin-audit";
+import { normalizePlan } from "@/lib/entitlements";
 
 const updateSchema = z.object({
   subscriptionId: z.string().uuid(),
@@ -115,6 +116,19 @@ export async function PATCH(request: NextRequest) {
         })
         .where(eq(subscriptions.id, subscriptionId))
         .returning();
+      // Features are gated on stores.plan, so mirror the change there or it
+      // never takes effect for the merchant.
+      if (changes.plan || changes.status) {
+        const effectivePlan = saved.status === "active" || saved.status === "trialing"
+          ? normalizePlan(saved.plan)
+          : saved.status === "cancelled"
+            ? "freemium"
+            : null; // past_due / incomplete: leave the store as it is (grace period)
+        if (effectivePlan) {
+          await tx.update(stores).set({ plan: effectivePlan, updatedAt: new Date() })
+            .where(eq(stores.id, existing.storeId));
+        }
+      }
       await tx.insert(auditLogs).values({
         actorId: user.id,
         actorRole: user.role,

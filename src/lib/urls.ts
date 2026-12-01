@@ -68,3 +68,22 @@ export function storeHref(
   );
   return `${origin}${pathStyle}`;
 }
+
+/**
+ * Path for a link INSIDE a store's own pages (header, product cards, cart).
+ *
+ * With subdomains on, the visitor is already on {slug}.<base>, so the path is
+ * clean: /products/christian-dior. With subdomains off (local dev, path-style
+ * stores) it keeps the /{slug} prefix. Works for custom domains too, which
+ * map clean paths the same way.
+ */
+export function storePath(storeSlug: string, path = ""): string {
+  const clean = path ? (path.startsWith("/") ? path : `/${path}`) : "";
+  if (storeSubdomainsEnabled()) return clean || "/";
+  return `/${storeSlug}${clean}`;
+}
+
+/** Public product URL path: /products/<product-slug> (falls back to the id). */
+export function productPath(storeSlug: string, product: { id: string; slug?: string | null }): string {
+  return storePath(storeSlug, `/products/${encodeURIComponent(product.slug || product.id)}`);
+}

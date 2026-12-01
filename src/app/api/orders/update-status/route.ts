@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkStockAlerts } from "@/lib/stock-alerts";
 import { db } from "@/db";
 import { analyticsEvents, orders, products, stores } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
@@ -64,6 +65,15 @@ export async function PUT(request: NextRequest) {
       );
     }
 
+    // Cancelled is final: stock was already returned, so re-opening would
+    // double count it.
+    if (orderResult[0].status === "cancelled" && validatedData.status !== "cancelled") {
+      return NextResponse.json(
+        { error: "A cancelled order can't be reopened. Ask the customer to place a new order." },
+        { status: 409 }
+      );
+    }
+
     const updatedOrder = await db.transaction(async (tx) => {
       if (validatedData.status === "cancelled" && orderResult[0].status !== "cancelled") {
         const items = Array.isArray(orderResult[0].items) ? orderResult[0].items as Array<{ productId: string; quantity: number }> : [];
@@ -99,6 +109,14 @@ export async function PUT(request: NextRequest) {
       }
       return updated;
     });
+
+    // Cancelling returns stock, so alert state may need resetting.
+    if (validatedData.status === "cancelled" && Array.isArray(orderResult[0].items)) {
+      void checkStockAlerts(
+        (orderResult[0].items as Array<{ productId?: string }>).map((i) => i.productId || ""),
+        { notify: false }
+      );
+    }
 
     return NextResponse.json(
       {

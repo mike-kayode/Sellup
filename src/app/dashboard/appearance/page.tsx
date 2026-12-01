@@ -1,8 +1,8 @@
 "use client";
 
+import { UpgradeCta } from "@/components/upgrade-cta";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { AlertCircle, CheckCircle2, Lock, Palette } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { canUseFeature, normalizePlan } from "@/lib/entitlements";
@@ -349,18 +349,12 @@ export default function AppearancePage() {
               </div>
             </div>
           ) : (
-            <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-amber-800">
-                Custom store logos are available on paid plans (Starter and
-                above).
-              </p>
-              <Link
-                href="/dashboard/settings"
-                className="shrink-0 rounded-lg bg-amber-500 px-4 py-2 text-center text-sm font-semibold text-white transition hover:bg-amber-600"
-              >
-                Upgrade plan
-              </Link>
-            </div>
+            <UpgradeCta
+              variant="inline"
+              feature="CUSTOM_LOGO"
+              title="Put your own logo on your store"
+              message="Customers trust a store that looks like a real brand."
+            />
           )}
         </div>
 
@@ -457,18 +451,13 @@ export default function AppearancePage() {
             </button>
           </div>
           {!canUseShowcase && (
-            <div className="mt-3 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-amber-800">
-                The Showcase product listing template is included in the
-                ₦5,000/month Starter plan and above.
-              </p>
-              <Link
-                href="/pricing"
-                className="shrink-0 rounded-lg bg-amber-500 px-4 py-2 text-center text-sm font-semibold text-white transition hover:bg-amber-600"
-              >
-                Upgrade plan
-              </Link>
-            </div>
+            <UpgradeCta
+              variant="inline"
+              className="mt-3"
+              feature="PRODUCT_LISTING_TEMPLATE"
+              title="Unlock the Showcase template"
+              message="Bigger photos and a premium layout that helps products sell."
+            />
           )}
         </div>
 

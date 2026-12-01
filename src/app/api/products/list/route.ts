@@ -77,6 +77,7 @@ const result = await db
         comparePrice: products.comparePrice,
         costPrice: products.costPrice,
         stock: products.stock,
+        lowStockThreshold: products.lowStockThreshold,
         sku: products.sku,
         images: products.images,
         variants: products.variants,

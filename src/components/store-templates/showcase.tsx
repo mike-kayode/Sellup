@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { productPath } from "@/lib/urls";
 import { MapPin, Phone, Sparkles, Mail } from "@/components/icons/lucide-icons";
 import { WhatsAppIcon } from "@/components/icons/whatsapp";
 import type { businesses, products, categories } from "@/db/schema";
@@ -55,7 +56,7 @@ function ShowcasedProductCard({
   return (
     <article className="group flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-[#DCF8C6] transition hover:shadow-md">
       <Link
-        href={`/${store.storeSlug}/products/${product.id}`}
+        href={productPath(store.storeSlug, product)}
         className="relative block aspect-square overflow-hidden bg-[#DCF8C6]"
       >
         {image ? (
@@ -82,7 +83,7 @@ function ShowcasedProductCard({
       </Link>
       <div className="flex flex-1 flex-col gap-2 p-4">
         <Link
-          href={`/${store.storeSlug}/products/${product.id}`}
+          href={productPath(store.storeSlug, product)}
           className="line-clamp-2 font-semibold text-gray-900 transition hover:text-[#128C7E]"
         >
           {product.name}

@@ -1,5 +1,6 @@
 "use client";
 
+import { storePath } from "@/lib/urls";
 import Link from "next/link";
 import { ShoppingBag } from "lucide-react";
 import { useCart } from "@/lib/cart-context";
@@ -14,7 +15,7 @@ export function CartButton({ storeSlug }: { storeSlug: string }) {
 
   return (
     <Link
-      href={`/${storeSlug}/checkout`}
+      href={storePath(storeSlug, "/checkout")}
       aria-label={`Checkout — ${count} item${count === 1 ? "" : "s"}`}
       className="relative inline-flex min-h-12 items-center gap-2 rounded-xl bg-white/15 px-4 py-2 font-semibold text-white transition hover:bg-white/25"
     >

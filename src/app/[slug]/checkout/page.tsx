@@ -1,5 +1,6 @@
 "use client";
 
+import { storePath } from "@/lib/urls";
 import { FormEvent, useEffect, useState } from "react";
 import { storefrontApiUrl } from "@/lib/storefront/api-url";
 import { useParams, useRouter } from "next/navigation";
@@ -63,10 +64,10 @@ export default function CheckoutPage() {
           const data = await res.json();
           setStore(data.store);
         } else {
-          router.push(`/${slug}`);
+          router.push(storePath(slug));
         }
       } catch {
-        router.push(`/${slug}`);
+        router.push(storePath(slug));
       }
     }
     loadStore();
@@ -195,7 +196,7 @@ export default function CheckoutPage() {
           <p className="text-gray-600 mb-6">
             Your cart is empty. Please add some products before checking out.
           </p>
-          <Link href={`/${slug}`} className="btn-primary inline-block">
+          <Link href={storePath(slug)} className="btn-primary inline-block">
             Continue Shopping
           </Link>
         </div>
@@ -238,7 +239,7 @@ export default function CheckoutPage() {
           </button>
 
           <Link
-            href={`/${slug}`}
+            href={storePath(slug)}
             className="block text-gray-600 hover:text-gray-900 font-medium text-sm"
           >
             Continue Shopping
@@ -254,7 +255,7 @@ export default function CheckoutPage() {
       <div className="border-b border-gray-100">
         <div className="max-w-7xl mx-auto px-6 py-4">
           <Link
-            href={`/${slug}`}
+            href={storePath(slug)}
             className="flex items-center gap-2 text-gray-600 hover:text-gray-900 font-medium"
           >
             <ArrowLeft size={20} /> Back to Store

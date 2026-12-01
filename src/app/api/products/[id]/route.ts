@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq, ne } from "drizzle-orm";
+import { checkStockAlerts } from "@/lib/stock-alerts";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { categories, products, stores } from "@/db/schema";
 import { requireAuthenticatedUser } from "@/lib/auth-middleware";
 import { canUseFeature, normalizePlan } from "@/lib/entitlements";
-import { slugify } from "@/lib/utils";
+import { uniqueProductSlug } from "@/lib/product-slug";
 
 const variantSchema = z.object({
   name: z.string().min(1).max(80),
@@ -20,6 +21,8 @@ const updateProductSchema = z.object({
   comparePrice: z.string().or(z.number()).nullable().optional(),
   categoryId: z.string().uuid().nullable().optional(),
   stock: z.number().int().min(0).optional(),
+  // Low-stock reminder figure for this product; null = use the store default.
+  lowStockThreshold: z.number().int().min(0).max(100000).nullable().optional(),
   sku: z.string().nullable().optional(),
   images: z.array(z.string().url()).max(5).optional(),
   variants: z.array(variantSchema).max(20).optional(),
@@ -93,7 +96,9 @@ export async function PATCH(
     const { price, comparePrice, ...otherChanges } = changes;
     const updateData: Partial<typeof products.$inferInsert> = {
       ...otherChanges,
-      ...(changes.name ? { slug: slugify(changes.name) } : {}),
+      // The public URL follows the name: /products/<slug>. Same-named
+      // products get -2, -3, ... instead of being rejected.
+      ...(changes.name ? { slug: await uniqueProductSlug(storeId, changes.name, id) } : {}),
       ...(price !== undefined ? { price: String(price) } : {}),
       ...(comparePrice !== undefined
         ? { comparePrice: comparePrice === null ? null : String(comparePrice) }
@@ -101,31 +106,16 @@ export async function PATCH(
       updatedAt: new Date(),
     };
 
-    if (changes.name) {
-      const [slugConflict] = await db
-        .select({ id: products.id })
-        .from(products)
-        .where(
-          and(
-            eq(products.storeId, storeId),
-            eq(products.slug, slugify(changes.name)),
-            ne(products.id, id)
-          )
-        )
-        .limit(1);
-      if (slugConflict) {
-        return NextResponse.json(
-          { error: "A product with this name already exists in your store" },
-          { status: 409 }
-        );
-      }
-    }
-
     const [updated] = await db
       .update(products)
       .set(updateData)
       .where(and(eq(products.id, id), eq(products.storeId, storeId)))
       .returning({ id: products.id, name: products.name });
+
+    if (updated && (changes.stock !== undefined || changes.lowStockThreshold !== undefined)) {
+      // Manual edits only resync the alert state; the merchant already knows.
+      void checkStockAlerts([id], { notify: false });
+    }
 
     return NextResponse.json({ message: "Product updated successfully", product: updated });
   } catch (error) {
