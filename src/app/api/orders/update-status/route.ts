@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkStockAlerts } from "@/lib/stock-alerts";
 import { db } from "@/db";
 import { analyticsEvents, orders, products, stores } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
@@ -108,6 +109,14 @@ export async function PUT(request: NextRequest) {
       }
       return updated;
     });
+
+    // Cancelling returns stock, so alert state may need resetting.
+    if (validatedData.status === "cancelled" && Array.isArray(orderResult[0].items)) {
+      void checkStockAlerts(
+        (orderResult[0].items as Array<{ productId?: string }>).map((i) => i.productId || ""),
+        { notify: false }
+      );
+    }
 
     return NextResponse.json(
       {

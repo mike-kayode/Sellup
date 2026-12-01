@@ -21,6 +21,7 @@ const createProductSchema = z.object({
   comparePrice: z.string().or(z.number()).optional(),
   costPrice: z.string().or(z.number()).optional(),
   stock: z.number().optional(),
+  lowStockThreshold: z.number().int().min(0).max(100000).nullable().optional(),
   sku: z.string().optional(),
   images: z.array(z.string()).optional(),
   variants: z.array(variantSchema).max(20).optional(),
@@ -112,6 +113,9 @@ export async function POST(request: NextRequest) {
         comparePrice: validatedData.comparePrice?.toString(),
         costPrice: validatedData.costPrice?.toString(),
         stock: validatedData.stock || 0,
+        lowStockThreshold: validatedData.lowStockThreshold ?? null,
+        // A brand-new product doesn't trigger a "sold out" email.
+        stockAlertState: (validatedData.stock || 0) <= 0 ? "out" : "ok",
         sku: validatedData.sku,
         images: validatedData.images || [],
         variants: validatedData.variants || [],

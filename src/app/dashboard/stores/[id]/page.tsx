@@ -20,6 +20,8 @@ interface Store {
   city: string | null;
   state: string | null;
   aboutText: string | null;
+  lowStockThreshold?: number | null;
+  lowStockAlerts?: boolean | null;
 }
 
 export default function StoreDetailPage() {
@@ -43,6 +45,8 @@ export default function StoreDetailPage() {
     state: "",
     aboutText: "",
     primaryColor: "#25D366",
+    lowStockThreshold: "5",
+    lowStockAlerts: true,
   });
 
   async function getToken(): Promise<string | null> {
@@ -84,6 +88,8 @@ export default function StoreDetailPage() {
             state: found.state || "",
             aboutText: found.aboutText || "",
             primaryColor: found.primaryColor || "#25D366",
+            lowStockThreshold: String(found.lowStockThreshold ?? 5),
+            lowStockAlerts: found.lowStockAlerts ?? true,
           });
         } else {
           setError("Store not found");
@@ -125,14 +131,17 @@ export default function StoreDetailPage() {
           id: storeId,
           storeName: formData.storeName,
           whatsappNumber: formData.whatsappNumber,
-          email: formData.email || null,
-          phone: formData.phone || null,
-          description: formData.description || null,
+          // Empty optional fields are omitted (the API rejects null for them).
+          email: formData.email.trim() || undefined,
+          phone: formData.phone.trim() || undefined,
+          description: formData.description || undefined,
           address: formData.address.trim(),
           city: formData.city.trim(),
           state: formData.state.trim(),
-          aboutText: formData.aboutText || null,
+          aboutText: formData.aboutText || undefined,
           primaryColor: formData.primaryColor,
+          lowStockThreshold: Math.max(0, Math.min(100000, Math.floor(Number(formData.lowStockThreshold) || 0))),
+          lowStockAlerts: formData.lowStockAlerts,
         }),
       });
       const data = await res.json();
@@ -405,6 +414,42 @@ export default function StoreDetailPage() {
                   </span>
                 </div>
               </div>
+
+              <fieldset className="rounded-xl border border-gray-200 p-4">
+                <legend className="px-1 text-sm font-medium text-gray-900">
+                  Stock alerts
+                </legend>
+                <p className="mb-3 text-xs text-gray-500">
+                  We always email you when a product sells out. You can also get a reminder when stock runs low.
+                </p>
+                <label className="mb-3 flex items-center gap-2 text-sm text-gray-800">
+                  <input
+                    type="checkbox"
+                    checked={formData.lowStockAlerts}
+                    onChange={(e) => setFormData({ ...formData, lowStockAlerts: e.target.checked })}
+                    disabled={saving}
+                  />
+                  Email me when stock is running low
+                </label>
+                <label htmlFor="low-stock-default" className="block text-sm font-medium text-gray-900 mb-2">
+                  Remind me when a product has this many left (or fewer)
+                </label>
+                <input
+                  id="low-stock-default"
+                  type="number"
+                  min={0}
+                  max={100000}
+                  step={1}
+                  inputMode="numeric"
+                  value={formData.lowStockThreshold}
+                  onChange={(e) => setFormData({ ...formData, lowStockThreshold: e.target.value })}
+                  className="input max-w-[10rem]"
+                  disabled={saving || !formData.lowStockAlerts}
+                />
+                <p className="mt-1 text-xs text-gray-500">
+                  Applies to every product unless you set a different figure on the product.
+                </p>
+              </fieldset>
 
               <button
                 type="submit"

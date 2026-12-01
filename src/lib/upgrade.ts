@@ -37,7 +37,7 @@ export const PLAN_HIGHLIGHTS: Record<Exclude<PlanId, "freemium">, string[]> = {
   ],
   business: [
     "Unlimited products",
-    "Inventory tracking with low-stock alerts",
+    "Multi-location inventory tracking",
     "Coupons, product variants and customer list",
     "Connect your own domain (yourbrand.com)",
     "Up to 5 staff accounts",

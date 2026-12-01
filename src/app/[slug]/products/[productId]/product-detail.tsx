@@ -6,6 +6,7 @@
  * WhatsApp order, trust badges, related products — in the store's colours.
  */
 
+import { restockEnquiryMessage } from "@/lib/enquiry-templates";
 import { productPath, storePath } from "@/lib/urls";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -75,7 +76,15 @@ export function ProductDetail({
   const waOrder = whatsappLink(
     config,
     store.whatsappNumber,
-    `Hi ${storeName}, I'd like to order ${qty} × ${product.name}${choiceLabel ? ` (${choiceLabel})` : ""} — ${formatNaira(price)} each. ${pageUrl}`
+    soldOut
+      ? restockEnquiryMessage({
+          storeName,
+          productName: product.name,
+          choice: choiceLabel || undefined,
+          quantity: qty,
+          productUrl: pageUrl,
+        })
+      : `Hi ${storeName}, I'd like to order ${qty} × ${product.name}${choiceLabel ? ` (${choiceLabel})` : ""} — ${formatNaira(price)} each. ${pageUrl}`
   );
 
   function put(): boolean {
@@ -269,6 +278,17 @@ export function ProductDetail({
               </div>
             )}
 
+            {soldOut && (
+              <div className="mt-8 rounded-2xl border border-red-100 bg-red-50/60 p-4">
+                <p className="text-[15px] font-bold text-slate-900">This item is sold out</p>
+                <p className="mt-1 text-[13.5px] text-slate-600">
+                  {waOrder
+                    ? `Tap below to send ${storeName} a ready-made WhatsApp enquiry: when it's back, pre-orders and similar items.`
+                    : `Contact ${storeName} to ask when it will be back in stock.`}
+                </p>
+              </div>
+            )}
+
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               {!soldOut && (
                 <button
@@ -287,7 +307,7 @@ export function ProductDetail({
                   rel="noopener noreferrer"
                   className={`inline-flex h-12 items-center justify-center gap-2 rounded-full bg-slate-900 text-[15px] font-bold text-white transition hover:bg-slate-800 ${soldOut ? "sm:col-span-2" : ""}`}
                 >
-                  <MessageCircle size={17} aria-hidden /> {soldOut ? "Ask about restock" : "Order on WhatsApp"}
+                  <MessageCircle size={17} aria-hidden /> {soldOut ? "Send restock enquiry" : "Order on WhatsApp"}
                 </a>
               )}
             </div>

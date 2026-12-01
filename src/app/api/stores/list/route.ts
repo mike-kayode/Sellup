@@ -52,6 +52,8 @@ const userStores = await db
         plan: stores.plan,
         template: stores.template,
         isPublished: stores.isPublished,
+        lowStockThreshold: stores.lowStockThreshold,
+        lowStockAlerts: stores.lowStockAlerts,
         createdAt: stores.createdAt,
         updatedAt: stores.updatedAt,
       })

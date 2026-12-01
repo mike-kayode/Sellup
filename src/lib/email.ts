@@ -21,6 +21,8 @@ export enum EmailTemplate {
   SUPPORT_REPLY = "support_reply",
   BILLING_PAST_DUE = "billing_past_due",
   ANNOUNCEMENT = "announcement",
+  STOCK_OUT = "stock_out",
+  LOW_STOCK = "low_stock",
 }
 
 export async function sendMerchantOrderNotificationEmail(
@@ -488,6 +490,47 @@ function buildTemplateBody(
         </div>
       `;
 
+    case EmailTemplate.STOCK_OUT:
+      return `
+        <div class="header" style="background:#dc2626;"><h1>Important: product sold out</h1></div>
+        <div class="content">
+          <p>Hi ${escapeHtml(String(data.merchantName || "there"))},</p>
+          <p><strong>${escapeHtml(String(data.productName || "A product"))}</strong> in <strong>${escapeHtml(String(data.storeName || "your store"))}</strong> has <strong>run out of stock</strong>.</p>
+          <div class="card">
+            <p style="margin:0;">Stock left: <strong>0</strong>${data.sku ? ` &middot; SKU ${escapeHtml(String(data.sku))}` : ""}</p>
+            <p style="margin:8px 0 0;color:#666;font-size:13px;">Customers can no longer buy it. They can still send you a restock enquiry on WhatsApp from the product page.</p>
+          </div>
+          <p>Restock it now so you don't lose sales:</p>
+          ${data.manageUrl ? `<p><a class="button" href="${escapeHtml(String(data.manageUrl))}">Update stock</a></p>` : ""}
+          ${data.productUrl ? `<p style="font-size:13px;color:#666;">Product page: <a href="${escapeHtml(String(data.productUrl))}">${escapeHtml(String(data.productUrl))}</a></p>` : ""}
+          ${Array.isArray(data.replyTemplates) && data.replyTemplates.length > 0 ? `
+          <p style="margin-top:24px;"><strong>Replies for customers who ask about it on WhatsApp</strong> (copy, fill in the [brackets], send):</p>
+          ${data.replyTemplates
+            .slice(0, 4)
+            .map(
+              (t: { label?: unknown; text?: unknown }) => `<div class="card" style="margin:8px 0;">
+              <p style="margin:0 0 4px;font-size:12px;font-weight:700;text-transform:uppercase;color:#128C7E;">${escapeHtml(String(t.label || ""))}</p>
+              <p style="margin:0;white-space:pre-line;">${escapeHtml(String(t.text || ""))}</p>
+            </div>`
+            )
+            .join("")}` : ""}
+        </div>
+      `;
+
+    case EmailTemplate.LOW_STOCK:
+      return `
+        <div class="header" style="background:#d97706;"><h1>Stock is running low</h1></div>
+        <div class="content">
+          <p>Hi ${escapeHtml(String(data.merchantName || "there"))},</p>
+          <p><strong>${escapeHtml(String(data.productName || "A product"))}</strong> in <strong>${escapeHtml(String(data.storeName || "your store"))}</strong> is running low.</p>
+          <div class="card">
+            <p style="margin:0;">Stock left: <strong>${escapeHtml(String(data.stock ?? ""))}</strong> (your reminder is set at ${escapeHtml(String(data.threshold ?? ""))} or fewer)</p>
+          </div>
+          ${data.manageUrl ? `<p><a class="button" href="${escapeHtml(String(data.manageUrl))}">Restock now</a></p>` : ""}
+          <p style="font-size:13px;color:#666;">You can change this reminder figure on the product, or the store default under My Stores.</p>
+        </div>
+      `;
+
     default:
       return `<div class="content"><p>Email template not found.</p></div>`;
   }
@@ -732,6 +775,10 @@ export function renderEmailTemplate(
         : `The subscription for ${data.storeName} is past due.`,
     [EmailTemplate.ANNOUNCEMENT]: (data) =>
       `${data.title}: ${data.message}`,
+    [EmailTemplate.STOCK_OUT]: (data) =>
+      `Important: ${data.productName} in ${data.storeName} is sold out. Restock it so you don't lose sales.`,
+    [EmailTemplate.LOW_STOCK]: (data) =>
+      `${data.productName} in ${data.storeName} is running low: ${data.stock} left.`,
   };
 
 const renderer = templates[template];

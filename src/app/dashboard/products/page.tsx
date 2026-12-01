@@ -1,5 +1,7 @@
 "use client";
 
+import { restockReplyTemplates } from "@/lib/enquiry-templates";
+import { storeHref } from "@/lib/urls";
 import Link from "next/link";
 import { UpgradeCta } from "@/components/upgrade-cta";
 import { canUseFeature, getProductLimit, normalizePlan, type PlanId } from "@/lib/entitlements";
@@ -19,10 +21,12 @@ interface Product {
   description?: string | null;
   categoryId?: string | null;
   stock: number;
+  lowStockThreshold?: number | null;
   isActive: boolean;
   images: string[];
   comparePrice?: string | null;
   sku?: string | null;
+  slug?: string | null;
   variants?: unknown;
 }
 
@@ -75,6 +79,7 @@ interface Store {
   storeName: string;
   storeSlug: string;
   plan?: string | null;
+  lowStockThreshold?: number | null;
 }
 
 export default function ProductsPage() {
@@ -92,6 +97,7 @@ export default function ProductsPage() {
     comparePrice: "",
     description: "",
     stock: "0",
+    lowStock: "",
     categoryId: "",
     sku: "",
     variants: "",
@@ -104,6 +110,7 @@ export default function ProductsPage() {
   const [deletingProductId, setDeletingProductId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [limitHit, setLimitHit] = useState(false);
+  const [copiedReply, setCopiedReply] = useState<string | null>(null);
 
   useEffect(() => {
     async function execute() {
@@ -267,6 +274,13 @@ export default function ProductsPage() {
           comparePrice: formData.comparePrice || undefined,
           description: formData.description,
           stock: parseInt(formData.stock) || 0,
+          // Blank = use the store's default reminder figure.
+          lowStockThreshold:
+            formData.lowStock.trim() === ""
+              ? editingProductId
+                ? null
+                : undefined
+              : Math.max(0, Math.min(100000, parseInt(formData.lowStock, 10) || 0)),
           categoryId: editingProductId ? formData.categoryId || null : formData.categoryId || undefined,
           sku: formData.sku || undefined,
           variants,
@@ -294,6 +308,7 @@ export default function ProductsPage() {
         comparePrice: "",
         description: "",
         stock: "0",
+        lowStock: "",
         categoryId: "",
         sku: "",
         variants: "",
@@ -317,6 +332,7 @@ export default function ProductsPage() {
       comparePrice: product.comparePrice || "",
       description: product.description || "",
       stock: String(product.stock ?? 0),
+      lowStock: product.lowStockThreshold == null ? "" : String(product.lowStockThreshold),
       categoryId: product.categoryId || "",
       sku: product.sku || "",
       variants: formatVariantOptions(product.variants),
@@ -363,6 +379,8 @@ export default function ProductsPage() {
   const atLimit = productLimit !== -1 && products.length >= productLimit;
   const nextPlanForProducts: PlanId = storePlan === "freemium" ? "starter" : "business";
   const canCategorize = canUseFeature("CATEGORIES", storePlan);
+  const selectedStoreSlug = stores.find((s) => s.id === selectedStoreId)?.storeSlug;
+  const storeLowStockDefault = stores.find((s) => s.id === selectedStoreId)?.lowStockThreshold ?? 5;
 
   if (loading) {
     return (
@@ -417,6 +435,7 @@ export default function ProductsPage() {
               comparePrice: "",
               description: "",
               stock: "0",
+              lowStock: "",
               categoryId: "",
               sku: "",
               variants: "",
@@ -540,6 +559,26 @@ export default function ProductsPage() {
                   min="0"
                   disabled={saving}
                 />
+              </div>
+              <div>
+                <label htmlFor="low-stock" className="block text-sm font-medium text-gray-900 mb-2">
+                  Low-stock reminder at
+                </label>
+                <input
+                  id="low-stock"
+                  type="number"
+                  inputMode="numeric"
+                  value={formData.lowStock}
+                  onChange={(e) => setFormData({ ...formData, lowStock: e.target.value })}
+                  className="input"
+                  min="0"
+                  max="100000"
+                  placeholder={`Store default (${storeLowStockDefault})`}
+                  disabled={saving}
+                />
+                <p className="mt-1 text-xs text-gray-500">
+                  We&apos;ll email you when only this many are left. Sold-out alerts are always on.
+                </p>
               </div>
             </div>
             <div className="grid sm:grid-cols-2 gap-4">
@@ -764,6 +803,7 @@ export default function ProductsPage() {
                 comparePrice: "",
                 description: "",
                 stock: "0",
+                lowStock: "",
                 categoryId: "",
                 sku: "",
                 variants: "",
@@ -802,14 +842,18 @@ export default function ProductsPage() {
                 <div className="flex items-center justify-between text-sm">
                   <span
                     className={
-                      product.stock === 0
+                      (product.stock ?? 0) <= 0
                         ? "text-red-600 font-medium"
-                        : "text-green-600 font-medium"
+                        : product.stock <= (product.lowStockThreshold ?? storeLowStockDefault)
+                          ? "text-amber-600 font-medium"
+                          : "text-green-600 font-medium"
                     }
                   >
-                    {product.stock === 0
+                    {(product.stock ?? 0) <= 0
                       ? "Out of stock"
-                      : `${product.stock} in stock`}
+                      : product.stock <= (product.lowStockThreshold ?? storeLowStockDefault)
+                        ? `Low stock: ${product.stock} left`
+                        : `${product.stock} in stock`}
                   </span>
                   <span
                     className={`px-2 py-1 rounded-full text-xs font-medium ${
@@ -839,6 +883,35 @@ export default function ProductsPage() {
                     <Trash2 size={16} />
                   </button>
                 </div>
+                {(product.stock ?? 0) <= 0 && (
+                  <details className="mt-3 rounded-xl border border-gray-200 text-sm">
+                    <summary className="cursor-pointer px-3 py-2 font-medium text-gray-800">
+                      Replies for restock enquiries
+                    </summary>
+                    <ul className="space-y-2 px-3 pb-3">
+                      {restockReplyTemplates(product.name, selectedStoreSlug ? storeHref(selectedStoreSlug, `/products/${encodeURIComponent(product.slug || product.id)}`, { absolute: true }) : undefined).map((t) => (
+                        <li key={t.id} className="rounded-lg bg-gray-50 p-2">
+                          <div className="mb-1 flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold uppercase text-[#128C7E]">{t.label}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void navigator.clipboard?.writeText(t.text).then(() => {
+                                  setCopiedReply(`${product.id}:${t.id}`);
+                                  setTimeout(() => setCopiedReply(null), 1500);
+                                });
+                              }}
+                              className="text-xs font-semibold text-gray-700 hover:text-gray-900"
+                            >
+                              {copiedReply === `${product.id}:${t.id}` ? "Copied" : "Copy"}
+                            </button>
+                          </div>
+                          <p className="whitespace-pre-line text-xs text-gray-600">{t.text}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
               </div>
             </div>
           ))}

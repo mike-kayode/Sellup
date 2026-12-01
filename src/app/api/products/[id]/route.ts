@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkStockAlerts } from "@/lib/stock-alerts";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
@@ -20,6 +21,8 @@ const updateProductSchema = z.object({
   comparePrice: z.string().or(z.number()).nullable().optional(),
   categoryId: z.string().uuid().nullable().optional(),
   stock: z.number().int().min(0).optional(),
+  // Low-stock reminder figure for this product; null = use the store default.
+  lowStockThreshold: z.number().int().min(0).max(100000).nullable().optional(),
   sku: z.string().nullable().optional(),
   images: z.array(z.string().url()).max(5).optional(),
   variants: z.array(variantSchema).max(20).optional(),
@@ -108,6 +111,11 @@ export async function PATCH(
       .set(updateData)
       .where(and(eq(products.id, id), eq(products.storeId, storeId)))
       .returning({ id: products.id, name: products.name });
+
+    if (updated && (changes.stock !== undefined || changes.lowStockThreshold !== undefined)) {
+      // Manual edits only resync the alert state; the merchant already knows.
+      void checkStockAlerts([id], { notify: false });
+    }
 
     return NextResponse.json({ message: "Product updated successfully", product: updated });
   } catch (error) {

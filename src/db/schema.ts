@@ -194,6 +194,9 @@ export const businesses = pgTable(
     statusReason: text("status_reason"),
     announcementEmailOptOut: boolean("announcement_email_opt_out").notNull().default(false),
     announcementWhatsAppOptOut: boolean("announcement_whatsapp_opt_out").notNull().default(false),
+    // Low-stock reminder default for every product in the store (migration 0047).
+    lowStockThreshold: integer("low_stock_threshold").notNull().default(5),
+    lowStockAlerts: boolean("low_stock_alerts").notNull().default(true),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
@@ -335,6 +338,10 @@ export const products = pgTable(
     comparePrice: decimal("compare_price", { precision: 12, scale: 2 }),
     costPrice: decimal("cost_price", { precision: 12, scale: 2 }),
     stock: integer("stock").default(0),
+    // NULL = use the store's lowStockThreshold.
+    lowStockThreshold: integer("low_stock_threshold"),
+    // Last alert sent: ok | low | out (stops repeat emails on every sale).
+    stockAlertState: varchar("stock_alert_state", { length: 8 }).notNull().default("ok"),
     sku: varchar("sku", { length: 100 }),
     images: jsonb("images").default([]),
     variants: jsonb("variants").default([]),
