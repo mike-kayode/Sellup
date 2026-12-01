@@ -151,7 +151,18 @@ export default function StoreDetailPage() {
         return;
       }
       setSaved(true);
-      setStore((prev) => (prev ? { ...prev, ...formData } : prev));
+      setStore((prev) =>
+  prev
+    ? {
+        ...prev,
+        ...formData,
+        lowStockThreshold: Math.max(
+          0,
+          Math.min(100000, Math.floor(Number(formData.lowStockThreshold) || 0))
+        ),
+      }
+    : prev
+);
       setTimeout(() => setSaved(false), 2000);
     } catch {
       setError("Failed to save changes");
