@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { businesses, categories, products } from "@/db/schema";
 import { resolveConfig, type StoreConfig } from "@/lib/storefront/config";
@@ -100,7 +100,7 @@ export const loadProductDetail = cache(async (storeId: string, productId: string
     .where(
       and(
         eq(products.storeId, storeId),
-        byId ? eq(products.id, key) : eq(products.slug, key.toLowerCase()),
+        byId ? eq(products.id, key) : sql`lower(${products.slug}) = ${key.toLowerCase()}`,
         eq(products.isActive, true),
       ),
     )
